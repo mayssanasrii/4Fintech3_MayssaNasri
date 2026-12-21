@@ -11,6 +11,11 @@ pipeline {
         SONAR_PROJECT = '4Fintech3_MayssaNasri'
     }
 
+    parameters {
+        booleanParam(name: 'PUSH_IMAGE', defaultValue: false,
+                     description: 'Publier l image sur Docker Hub (bonne connexion requise)')
+    }
+
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
     }
@@ -102,6 +107,7 @@ pipeline {
         }
 
         stage('Docker - Push Docker Hub') {
+            when { expression { params.PUSH_IMAGE } }
             steps {
                 catchError(buildResult: 'UNSTABLE', stageResult: 'UNSTABLE') {
                     withCredentials([usernamePassword(credentialsId: 'dockerhub',
