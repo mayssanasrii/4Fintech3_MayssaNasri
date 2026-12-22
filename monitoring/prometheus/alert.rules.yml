@@ -1,0 +1,38 @@
+groups:
+  - name: vm-hote
+    rules:
+      - alert: CPUElevee
+        expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+          tier: vm
+        annotations:
+          summary: "CPU > 80% sur {{ $labels.instance }}"
+          description: "Utilisation CPU de {{ $value | printf \"%.0f\" }}% depuis plus de 2 minutes."
+
+  - name: jenkins
+    rules:
+      - alert: JenkinsAucunExecuteurLibre
+        expr: jenkins_executor_free_value == 0
+        for: 5m
+        labels:
+          severity: warning
+          tier: jenkins
+        annotations:
+          summary: "Jenkins : aucun exécuteur disponible"
+          description: "Tous les exécuteurs Jenkins sont occupés depuis plus de 5 minutes."
+
+  - name: spring-boot
+    rules:
+      - alert: SpringBootErreurs5xx
+        expr: |
+          sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 1m
+        labels:
+          severity: critical
+          tier: spring-boot
+        annotations:
+          summary: "Spring Boot : taux d'erreurs 5xx élevé"
+          description: "Plus de 5% des requêtes HTTP renvoient une erreur 5xx sur 5 minutes."
