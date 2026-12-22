@@ -6,14 +6,17 @@ pipeline {
         maven 'M2_HOME'
     }
 
-    environment {
-        TAG           = "${BUILD_NUMBER}"
-        SONAR_PROJECT = '4Fintech3_MayssaNasri'
-    }
-
     parameters {
         booleanParam(name: 'PUSH_IMAGE', defaultValue: false,
-                     description: 'Publier l image sur Docker Hub (bonne connexion requise)')
+                     description: 'Publier les images sur Docker Hub (bonne connexion requise)')
+    }
+
+    environment {
+        TAG            = "${BUILD_NUMBER}"
+        SONAR_PROJECT  = '4Fintech3_MayssaNasri'
+        IMAGE_BACKEND  = 'mayssanasrii/mayssanasri_4fintech3_projetdevops'
+        IMAGE_FRONTEND = 'mayssanasrii/mayssanasri_4fintech3_projetdevops-frontend'
+        K8S            = 'sudo -u vagrant -H'      // Minikube appartient à l'utilisateur vagrant
     }
 
     options {
@@ -116,7 +119,7 @@ pipeline {
                         retry(3) {
                             sh '''
                                 echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
-                                docker compose push backend
+                                docker compose push backend frontend
                             '''
                         }
                     }
@@ -124,10 +127,32 @@ pipeline {
             }
         }
 
-        stage('Déploiement (Spring + MySQL + Angular)') {
+        stage('Kubernetes - Démarrer Minikube') {
             steps {
-                sh 'docker compose up -d'
-                sh 'docker compose ps'
+                sh '$K8S minikube status > /dev/null 2>&1 || $K8S minikube start'
+            }
+        }
+
+        stage('Kubernetes - Charger les images') {
+            steps {
+                sh '''
+                    $K8S minikube image load ${IMAGE_BACKEND}:${TAG}
+                    $K8S minikube image load ${IMAGE_FRONTEND}:${TAG}
+                '''
+            }
+        }
+
+        stage('Kubernetes - Déploiement (Spring + MySQL + Angular)') {
+            steps {
+                sh '''
+                    cat k8s/*.yaml | $K8S kubectl apply -f -
+                    $K8S kubectl -n devops set image deployment/backend  backend=${IMAGE_BACKEND}:${TAG}
+                    $K8S kubectl -n devops set image deployment/frontend frontend=${IMAGE_FRONTEND}:${TAG}
+                    $K8S kubectl -n devops rollout status deployment/mysql    --timeout=300s
+                    $K8S kubectl -n devops rollout status deployment/backend  --timeout=600s
+                    $K8S kubectl -n devops rollout status deployment/frontend --timeout=300s
+                    $K8S kubectl -n devops get pods,svc
+                '''
             }
         }
     }
@@ -137,7 +162,7 @@ pipeline {
             sh 'docker logout || true'
         }
         success {
-            echo 'Application : http://192.168.33.10:4200 | API : http://192.168.33.10:8089/entreprise/all'
+            echo 'Déployé sur Kubernetes (namespace devops). Accès : kubectl port-forward (voir README).'
         }
     }
 }
