@@ -158,7 +158,28 @@ pipeline {
             }
         }
     }
+        stage('Exposer l\'application') {
+            steps {
+                sh '''
+                    export JENKINS_NODE_COOKIE=dontKillMe BUILD_ID=dontKillMe
+                    if ! ss -ltn | grep -q ':30080 '; then
+                        nohup ${K8S} kubectl port-forward --address 0.0.0.0 -n devops svc/frontend-service 30080:80 > /tmp/pf-front.log 2>&1 &
+                    fi
+                    if ! ss -ltn | grep -q ':30081 '; then
+                        nohup ${K8S} kubectl port-forward --address 0.0.0.0 -n devops svc/backend 30081:8080 > /tmp/pf-back.log 2>&1 &
+                    fi
+                    sleep 5
+                    curl -s -o /dev/null -w "Frontend : HTTP %{http_code}\\n" http://localhost:30080/ || true
+                    curl -s -o /dev/null -w "API      : HTTP %{http_code}\\n" http://localhost:30081/entreprise/all || true
+                '''
+            }
+        }
 
+        stage('Démarrer le monitoring') {
+            steps {
+                sh 'docker compose -p monitoring -f monitoring/docker-compose.yml up -d'
+            }
+        }
     post {
         always {
             sh 'docker logout || true'
