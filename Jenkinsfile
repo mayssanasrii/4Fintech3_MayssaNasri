@@ -157,7 +157,7 @@ pipeline {
                 '''
             }
         }
-    }
+
         stage('Exposer l\'application') {
             steps {
                 sh '''
@@ -180,12 +180,14 @@ pipeline {
                 sh 'docker compose -p monitoring -f monitoring/docker-compose.yml up -d'
             }
         }
+    }
+
     post {
         always {
             sh 'docker logout || true'
         }
         success {
-            echo 'Déployé sur Kubernetes (namespace devops). Accès : kubectl port-forward (voir README).'
+            echo 'Déployé sur Kubernetes (namespace devops). Application : http://192.168.33.10:30080 – API : http://192.168.33.10:30081/entreprise/all – Grafana : http://192.168.33.10:3000'
         }
     }
 }
